@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scale</title>
+<style>
+  :root { --bg: #323232; --fg: #e6e6e6; --dim: #a8a8a8; --line: #4d4d4d; --field: #272727; --accent: #3b8ff0; --btn: #1a6fd6; --err: #ff8a8a; }
+  body.light { --fg: #1d1d1d; --dim: #575757; --line: #c2c2c2; --field: #fff; --accent: #1a6fd6; --err: #c42b2b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; min-height: 100vh; background: var(--bg); color: var(--fg); font: 12px/1.4 -apple-system, "Segoe UI", sans-serif; }
+  ::-webkit-scrollbar { width: 8px; } /* CEP draws a white one otherwise */
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  #status { margin: 0 0 12px; color: var(--dim); }
+  #status.err, .hint.err { color: var(--err); }
+  .field { display: grid; grid-template-columns: 56px 1fr; gap: 3px 8px; align-items: center; margin-bottom: 8px; }
+  .field label { color: var(--dim); }
+  .hint { grid-column: 2; min-height: 15px; color: var(--dim); font-size: 11px; }
+  input[type=text] { width: 100%; height: 24px; padding: 0 6px; background: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 3px; font: inherit; }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
+  input[aria-invalid=true] { border-color: var(--err); }
+  button { height: 24px; padding: 0 7px; background: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 3px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px 64px; font-variant-numeric: tabular-nums; }
+  .chips button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+  .check { display: flex; align-items: center; gap: 6px; margin: 0 0 12px 64px; color: var(--dim); }
+  #go { width: 100%; height: 28px; background: var(--btn); border-color: var(--btn); color: #fff; font-weight: 600; }
+  #go:disabled { opacity: .45; cursor: default; }
+  details { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+  summary { color: var(--dim); cursor: pointer; }
+  .calc { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  #calcOut { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; user-select: text; }
+</style>
+</head>
+<body>
+  <p id="status" role="status">Loading…</p>
+
+  <div class="field">
+    <label for="now">Now at</label>
+    <input id="now" type="text" placeholder="1/4 or full width: 3.2 ft" autocomplete="off" aria-describedby="nowHint">
+    <span class="hint" id="nowHint"></span>
+  </div>
+  <div class="field">
+    <label for="to">Scale to</label>
+    <input id="to" type="text" placeholder="1/10, 1:48, 25%" autocomplete="off" aria-describedby="toHint">
+    <span class="hint" id="toHint" aria-live="polite"></span>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="Common scales">
+    <button>1/1</button><button>1/2</button><button>1/4</button><button>1/5</button><button>1/6</button><button>1/8</button><button>1/10</button><button>1/12</button><button>1/20</button><button>1/50</button><button>1/100</button>
+  </div>
+  <label class="check"><input id="strokes" type="checkbox" checked> Scale strokes</label>
+  <button id="go" disabled>Scale</button>
+
+  <details>
+    <summary>Calculator</summary>
+    <div class="calc">
+      <input id="calc" type="text" placeholder="2400 / 4 or 3 ft + 4 in" aria-label="Calculation" autocomplete="off">
+      <output id="calcOut" for="calc"></output>
+    </div>
+  </details>
+
+<script src="scale-math.js"></script>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var now = $("now"), to = $("to"), go = $("go"), strokes = $("strokes");
+  var cep = window.__adobe_cep__;
+  var info = null; // last scaleInfo() from Illustrator
+  var sig = null;  // which selection #now was filled for; same selection = keep what the user typed
+  var busy = false;
+
+  function host(script, cb) {
+    if (!cep) return cb({ ok: false, msg: "Open this panel in Illustrator: Window > Extensions > Scale" });
+    cep.evalScript(script, function (r) {
+      try { cb(JSON.parse(r)); } catch (e) { cb({ ok: false, msg: String(r) }); }
+    });
+  }
+
+  function unit() { return info ? info.unit : "mm"; }
+  function size(w, h) { return round2(w) + " × " + round2(h) + " " + unit(); }
+  function say(el, text, bad) { el.textContent = text; el.classList.toggle("err", !!bad); }
+
+  // "1/4" is a scale; "3.2 ft" is the full-size width, so scale = selection width / it.
+  // Blank = 0 (each item keeps its own tagged scale). Unreadable = null.
+  function nowScale() {
+    var s = now.value;
+    if (!s.trim()) return 0;
+    if (!hasUnit(s)) return parseScale(s);
+    var full = calcLength(s, unit());
+    return info && full > 0 ? info.w / full : null;
+  }
+
+  function update() {
+    var c = nowScale(), t = parseScale(to.value);
+    var nowBad = c === null, toBad = !!to.value.trim() && !t;
+    now.setAttribute("aria-invalid", nowBad);
+    to.setAttribute("aria-invalid", toBad);
+
+    if (!info) say($("nowHint"), "");
+    else if (nowBad) say($("nowHint"), "Use a scale like 1/4, or a width like 3.2 ft", true);
+    else if (!c) say($("nowHint"), "Mixed scales. Each item scales from its own.");
+    else say($("nowHint"), "Full size " + size(info.w / c, info.h / c));
+
+    if (toBad) say($("toHint"), "Use a scale like 1/10, 1:48 or 25%", true);
+    else say($("toHint"), info && t && c ? "Becomes " + size(info.w / c * t, info.h / c * t) : "");
+
+    var chips = $("chips").children;
+    for (var i = 0; i < chips.length; i++) chips[i].setAttribute("aria-pressed", chips[i].textContent === to.value.trim());
+    go.disabled = !info || !t || nowBad;
+    go.textContent = t ? "Scale to " + formatScale(t) : "Scale";
+  }
+
+  function show(o) {
+    if (!o.ok) {
+      info = null; sig = null;
+      say($("status"), o.msg, /^Couldn't/.test(o.msg));
+    } else {
+      info = o;
+      say($("status"), (o.count > 1 ? o.count + " items, " : "") + size(o.w, o.h));
+      var s = [o.count, o.w, o.h, o.cur].join();
+      if (s !== sig) { sig = s; now.value = o.cur ? formatScale(o.cur) : ""; }
+    }
+    update();
+  }
+
+  // One call in flight at a time; extra refresh triggers while busy are dropped.
+  function call(script) {
+    if (busy) return;
+    busy = true;
+    host(script, function (o) { busy = false; show(o); });
+  }
+
+  function apply() {
+    if (go.disabled) return;
+    sig = null; // the selection changes size, so refill #now from the new tag
+    call("scaleApply(" + parseScale(to.value) + "," + nowScale() + "," + strokes.checked + ")");
+  }
+
+  now.oninput = update;
+  to.oninput = function () { localStorage.scaleTo = to.value; update(); };
+  now.onkeydown = to.onkeydown = function (e) { if (e.key === "Enter") apply(); };
+  go.onclick = apply;
+  $("chips").onclick = function (e) {
+    if (e.target.tagName !== "BUTTON") return;
+    to.value = localStorage.scaleTo = e.target.textContent;
+    update();
+  };
+  strokes.onchange = function () { localStorage.scaleStrokes = strokes.checked ? "1" : "0"; };
+
+  $("calc").oninput = function () {
+    var s = this.value, v = calcLength(s, unit());
+    $("calcOut").textContent = v === null ? (s.trim() ? "–" : "") : "= " + round2(v) + (hasUnit(s) ? " " + unit() : "");
+  };
+
+  // Last target and stroke choice survive closing the panel.
+  to.value = localStorage.scaleTo || "";
+  strokes.checked = localStorage.scaleStrokes !== "0";
+
+  // Match Illustrator's UI brightness.
+  function theme() {
+    if (!cep) return;
+    var c = JSON.parse(cep.getHostEnvironment()).appSkinInfo.panelBackgroundColor.color;
+    document.body.style.setProperty("--bg", "rgb(" + Math.round(c.red) + "," + Math.round(c.green) + "," + Math.round(c.blue) + ")");
+    document.body.classList.toggle("light", (c.red + c.green + c.blue) / 3 > 128);
+  }
+  theme();
+  if (cep) cep.addEventListener("com.adobe.csxs.events.ThemeColorChanged", theme);
+
+  // ponytail: CEP gives Illustrator panels no selection-change event; re-read when the pointer
+  // or focus comes back instead of polling, so the panel costs nothing while idle.
+  window.addEventListener("focus", function () { call("scaleInfo()"); });
+  document.body.addEventListener("mouseenter", function () { call("scaleInfo()"); });
+  call("scaleInfo()");
+</script>
+</body>
+</html>
