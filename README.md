@@ -1,12 +1,14 @@
-# Scale
+# Pantograph
 
 **A panel for Adobe Illustrator that scales artwork to 1/4, 1/10, 1/50 and so on, always measured from full size.**
 
-![The Scale panel beside a wayfinding sign drawn at 1/10, 1/20, 1/50 and 1/100](docs/hero.png)
+![The Pantograph panel beside a wayfinding sign drawn at 1/10, 1/20, 1/50 and 1/100](docs/hero.png)
 
 Illustrator's own Scale tool only knows the object in front of it. If a drawing is already at 1/4 and you need it at 1/10, typing 10% gives you 1/40. You have to work out that the answer is 40%.
 
-Scale remembers. Each object carries its current scale, so 1/4 to 1/10 lands on 1/10 of the real thing.
+Pantograph remembers. Each object carries its current scale, so 1/4 to 1/10 lands on 1/10 of the real thing.
+
+The name comes from the jointed drawing tool that copies a drawing at another size.
 
 ## Use it
 
@@ -35,12 +37,12 @@ The full size and the resulting size are both shown before you commit. Units: mm
 macOS:
 
 ```bash
-git clone https://github.com/UdayX/illustrator-scale.git
-cd illustrator-scale
+git clone https://github.com/UdayX/pantograph.git
+cd pantograph
 ./install.sh
 ```
 
-Restart Illustrator, then open **Window > Extensions > Scale**.
+Restart Illustrator, then open **Window > Extensions > Pantograph**.
 
 > **What the installer changes.** It copies the panel into your user extensions folder. The panel isn't signed, so it also turns on Adobe's `PlayerDebugMode`, which lets every Adobe app on your Mac load unsigned extensions, not only this one.
 

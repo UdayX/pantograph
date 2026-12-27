@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Scale</title>
+<title>Pantograph</title>
 <style>
   :root { --bg: #323232; --fg: #e6e6e6; --dim: #a8a8a8; --line: #4d4d4d; --field: #272727; --accent: #3b8ff0; --btn: #1a6fd6; --err: #ff8a8a; }
   body.light { --fg: #1d1d1d; --dim: #575757; --line: #c2c2c2; --field: #fff; --accent: #1a6fd6; --err: #c42b2b; }
@@ -69,7 +69,7 @@
   var busy = false;
 
   function host(script, cb) {
-    if (!cep) return cb({ ok: false, msg: "Open this panel in Illustrator: Window > Extensions > Scale" });
+    if (!cep) return cb({ ok: false, msg: "Open this panel in Illustrator: Window > Extensions > Pantograph" });
     cep.evalScript(script, function (r) {
       try { cb(JSON.parse(r)); } catch (e) { cb({ ok: false, msg: String(r) }); }
     });

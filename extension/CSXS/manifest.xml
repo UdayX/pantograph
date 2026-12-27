@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.scaletool" ExtensionBundleVersion="1.0.0" ExtensionBundleName="Scale">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.scaletool" ExtensionBundleVersion="1.0.0" ExtensionBundleName="Pantograph">
   <ExtensionList>
     <Extension Id="com.scaletool.panel" Version="1.0.0"/>
   </ExtensionList>
@@ -26,7 +26,7 @@
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>Scale</Menu>
+          <Menu>Pantograph</Menu>
           <Geometry>
             <Size><Height>380</Height><Width>260</Width></Size>
             <MinSize><Height>240</Height><Width>230</Width></MinSize>
