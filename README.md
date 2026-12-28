@@ -34,7 +34,13 @@ The full size and the resulting size are both shown before you commit. Units: mm
 
 ## Install
 
-macOS:
+### Windows
+
+1. Download [pantograph-windows.zip](https://github.com/UdayX/pantograph/releases/latest/download/pantograph-windows.zip).
+2. Right-click it and choose **Extract All**.
+3. In the extracted folder, double-click **install-windows.bat**. It doesn't need administrator rights. Windows may warn you because the file came from the internet and isn't signed.
+
+### macOS
 
 ```bash
 git clone https://github.com/UdayX/pantograph.git
@@ -42,20 +48,32 @@ cd pantograph
 ./install.sh
 ```
 
-Restart Illustrator, then open **Window > Extensions > Pantograph**.
+### Then, on either
 
-> **What the installer changes.** It copies the panel into your user extensions folder. The panel isn't signed, so it also turns on Adobe's `PlayerDebugMode`, which lets every Adobe app on your Mac load unsigned extensions, not only this one.
+Restart Illustrator and open **Window > Extensions > Pantograph**.
 
-Built and tested on Illustrator 2027 (31.0) on macOS. The manifest allows version 25 and up, but older versions and Windows are untested.
+> **What the installer changes.** It copies the panel into your user extensions folder. The panel isn't signed, so it also turns on Adobe's `PlayerDebugMode`, which lets every Adobe app on your computer load unsigned extensions, not only this one.
+
+Built and tested on Illustrator 2027 (31.0) on macOS. The manifest allows version 25 and up, but older versions are untested.
+
+On Windows, the installer is [tested automatically](.github/workflows/windows-installer.yml), but the panel itself hasn't been tried in Illustrator there yet. If something looks wrong, [open an issue](https://github.com/UdayX/pantograph/issues).
 
 ### Uninstall
+
+**Windows:** paste `%APPDATA%\Adobe\CEP\extensions` into File Explorer's address bar and delete the `com.scaletool` folder. To turn `PlayerDebugMode` off as well, run this in Command Prompt:
+
+```bat
+for %v in (9 10 11 12 13) do reg delete HKCU\Software\Adobe\CSXS.%v /v PlayerDebugMode /f
+```
+
+**macOS:**
 
 ```bash
 rm -rf "$HOME/Library/Application Support/Adobe/CEP/extensions/com.scaletool"
 for v in 9 10 11 12 13; do defaults delete com.adobe.CSXS.$v PlayerDebugMode; done
 ```
 
-Skip the second line if you use other unsigned extensions.
+Leave `PlayerDebugMode` on if you use other unsigned extensions.
 
 ## How it works
 

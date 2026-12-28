@@ -1,0 +1,52 @@
+name: Windows installer
+on:
+  push:
+    paths: [extension/**, install-windows.bat, .gitattributes, .github/workflows/windows-installer.yml]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install from the release zip and check the result
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = "$env:APPDATA\Adobe\CEP\extensions\com.scaletool"
+          # A folder name with a space, & and brackets is what a second download looks like, or worse.
+          $dir = "$env:RUNNER_TEMP\R&D pantograph (1)"
+          git archive --format=zip -o "$env:RUNNER_TEMP\p.zip" HEAD extension install-windows.bat LICENSE
+          Expand-Archive "$env:RUNNER_TEMP\p.zip" $dir
+
+          function Install($bat) {
+            $p = Start-Process -FilePath $bat -RedirectStandardInput "$env:RUNNER_TEMP\enter.txt" -NoNewWindow -Wait -PassThru
+            return $p.ExitCode
+          }
+          Set-Content "$env:RUNNER_TEMP\enter.txt" "`n"
+
+          # Leftovers from an older version must go.
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Set-Content "$dest\stale.txt" old
+
+          foreach ($run in 1, 2) {
+            $code = Install "$dir\install-windows.bat"
+            if ($code -ne 0) { throw "run ${run}: installer exited $code" }
+            $want = Get-ChildItem "$dir\extension" -Recurse -File | ForEach-Object { $_.FullName.Substring("$dir\extension".Length) + ' ' + (Get-FileHash $_).Hash }
+            $got = Get-ChildItem $dest -Recurse -File | ForEach-Object { $_.FullName.Substring($dest.Length) + ' ' + (Get-FileHash $_).Hash }
+            if (Compare-Object $want $got) { throw "run ${run}: installed files differ from the zip" }
+          }
+          foreach ($v in 9..13) {
+            $key = Get-Item "HKCU:\Software\Adobe\CSXS.$v"
+            if ($key.GetValue('PlayerDebugMode') -ne '1' -or $key.GetValueKind('PlayerDebugMode') -ne 'String') { throw "CSXS.$v not set" }
+          }
+
+          # Run from inside the zip viewer, the .bat is alone: it must fail and leave the install as it was.
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\alone" | Out-Null
+          Copy-Item "$dir\install-windows.bat" "$env:RUNNER_TEMP\alone"
+          if ((Install "$env:RUNNER_TEMP\alone\install-windows.bat") -ne 1) { throw 'should fail without the extension folder' }
+          if (-not (Test-Path "$dest\index.html")) { throw 'failed run removed the existing install' }
+
+          node "$dest\scale-math.js"
+          if ($LASTEXITCODE) { throw 'scale maths check failed' }
+          Get-ChildItem $dest -Recurse -File | ForEach-Object FullName
