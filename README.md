@@ -42,11 +42,9 @@ The full size and the resulting size are both shown before you commit. Units: mm
 
 ### macOS
 
-```bash
-git clone https://github.com/UdayX/pantograph.git
-cd pantograph
-./install.sh
-```
+1. Download [pantograph-mac.zip](https://github.com/UdayX/pantograph/releases/latest/download/pantograph-mac.zip) and double-click it to unzip.
+2. Open **Terminal**, type `sh` and a space, then drag **install.sh** from the unzipped folder into the window.
+3. Press Return. If macOS asks, let Terminal access the folder.
 
 ### Then, on either
 
